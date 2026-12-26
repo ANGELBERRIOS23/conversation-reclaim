@@ -8,18 +8,26 @@ Find out how much disk space your AI tools use. Review caches, compacted history
 
 | Platform | Installer | Installation |
 | --- | --- | --- |
-| macOS 13+ on Apple Silicon | [Download DMG · 911 KB](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/download/v3.11.0-native.2/Conversation-Reclaim-Rust-3.11.0-native.2-Apple-Silicon.dmg) | Drag **Conversation Reclaim Rust** to Applications. |
+| macOS 13+ on Apple Silicon | [Download DMG · 911 KB](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/download/v3.11.0-native.3/Conversation-Reclaim-Rust-3.11.0-native.2-Apple-Silicon.dmg) | Drag **Conversation Reclaim Rust** to Applications. |
 | Windows x64 | [Download Setup · 1.19 MB](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/download/v3.11.0-native.3/Conversation-Reclaim-Rust-3.11.0-native.3-Windows-x64-Setup.exe) | Run Setup and open the app from Start. |
 
-**Preview builds with manual installation.** Windows x64 now includes the redesigned interface in **3.11.0-native.3**. Close Conversation Reclaim before running the unsigned installer. The Mac build is 3.11.0-native.2, tested on Apple Silicon and signed ad hoc.
+**Manual installation.** The Mac app (3.11.0-native.2) is signed ad hoc. On Windows, close the app before running the unsigned installer (3.11.0-native.3).
 
-## Windows in light and dark mode
+## Rust edition screenshots
 
-| Cleanup | Dark mode |
+These screenshots use sample data. Click an image to enlarge it.
+
+| macOS · Light mode | macOS · Dark mode |
 | --- | --- |
-| ![Cleanup categories in Windows](docs/screenshots/windows-rust-light.png) | ![Reclaimable space in dark mode](docs/screenshots/windows-rust-dark.png) |
+| ![Cleanup categories and storage estimates on macOS](docs/screenshots/macos-rust-light-en.png) | ![Cleanup on macOS in dark mode](docs/screenshots/macos-rust-dark-en.png) |
 
-Actual Windows screenshots with sample data. [View the image gallery](docs/screenshots/windows-rust-gallery.png)
+| Windows · Light mode | Windows · Dark mode |
+| --- | --- |
+| ![Cleanup categories in Windows](docs/screenshots/windows-rust-light.png) | ![Reclaimable space in Windows in dark mode](docs/screenshots/windows-rust-dark.png) |
+
+| macOS gallery | Windows gallery |
+| --- | --- |
+| ![Generated images on macOS](docs/screenshots/macos-rust-gallery-en.png) | ![Generated images on Windows](docs/screenshots/windows-rust-gallery.png) |
 
 ## Why we moved to Rust
 

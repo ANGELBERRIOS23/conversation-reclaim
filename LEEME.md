@@ -8,18 +8,26 @@ Descubre cuánto espacio ocupan tus herramientas de IA. Revisa las cachés, el h
 
 | Plataforma | Instalador | Instalación |
 | --- | --- | --- |
-| macOS 13 o posterior con Apple Silicon | [Descargar DMG · 911 KB](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/download/v3.11.0-native.2/Conversation-Reclaim-Rust-3.11.0-native.2-Apple-Silicon.dmg) | Arrastra **Conversation Reclaim Rust** a Aplicaciones. |
+| macOS 13 o posterior con Apple Silicon | [Descargar DMG · 911 KB](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/download/v3.11.0-native.3/Conversation-Reclaim-Rust-3.11.0-native.2-Apple-Silicon.dmg) | Arrastra **Conversation Reclaim Rust** a Aplicaciones. |
 | Windows x64 | [Descargar instalador · 1,19 MB](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/download/v3.11.0-native.3/Conversation-Reclaim-Rust-3.11.0-native.3-Windows-x64-Setup.exe) | Ejecuta el instalador y abre la app desde Inicio. |
 
-**Versiones preliminares de instalación manual.** Windows x64 ya incluye el rediseño en la versión **3.11.0-native.3**. Cierra Conversation Reclaim antes de ejecutar el instalador, que está sin firmar. La versión de Mac es la 3.11.0-native.2, probada en Apple Silicon y con firma local.
+**Instalación manual.** En Mac, la versión 3.11.0-native.2 tiene firma local. En Windows, cierra la app antes de ejecutar el instalador de la versión 3.11.0-native.3, que está sin firmar.
 
-## Windows en modo claro y oscuro
+## Capturas de la edición Rust
 
-| Limpieza | Modo oscuro |
+Las capturas muestran datos de ejemplo. Haz clic en una imagen para ampliarla.
+
+| macOS · Modo claro | macOS · Modo oscuro |
 | --- | --- |
-| ![Limpieza por categoría en Windows](docs/screenshots/windows-rust-light.png) | ![Espacio recuperable en modo oscuro](docs/screenshots/windows-rust-dark.png) |
+| ![Limpieza en macOS con el espacio estimado por categoría](docs/screenshots/macos-rust-light.png) | ![Limpieza en macOS en modo oscuro](docs/screenshots/macos-rust-dark.png) |
 
-Capturas reales de Windows con datos de ejemplo. [Ver la galería de imágenes](docs/screenshots/windows-rust-gallery.png)
+| Windows · Modo claro | Windows · Modo oscuro |
+| --- | --- |
+| ![Limpieza por categoría en Windows](docs/screenshots/windows-rust-light.png) | ![Espacio recuperable en Windows en modo oscuro](docs/screenshots/windows-rust-dark.png) |
+
+| Galería en macOS | Galería en Windows |
+| --- | --- |
+| ![Miniaturas de imágenes generadas en macOS](docs/screenshots/macos-rust-gallery.png) | ![Miniaturas de imágenes generadas en Windows](docs/screenshots/windows-rust-gallery.png) |
 
 ## Por qué migramos a Rust
 
