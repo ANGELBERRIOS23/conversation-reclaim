@@ -11,6 +11,7 @@ fn gemini_root(home: &Path) -> PathBuf {
 fn app_roots(home: &Path) -> Vec<PathBuf> {
     #[cfg(target_os = "windows")]
     {
+        let _ = home;
         return dirs::config_dir()
             .map(|root| {
                 vec![

@@ -78,7 +78,7 @@ fn symbol(key: &str) -> (&'static str, Retained<NSColor>) {
 }
 
 impl Delegate {
-    fn button(
+    pub(super) fn button(
         &self,
         parent: &NSView,
         area: [f64; 4],
@@ -290,6 +290,10 @@ impl Delegate {
             return;
         };
         let state = self.ivars().model.borrow();
+        self.ivars()
+            .generation
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.ivars().thumbnails.borrow_mut().clear();
         let old = self.ivars().scroll.take();
         let from_top = if preserve_scroll {
             old.as_ref()
@@ -533,20 +537,43 @@ impl Delegate {
         scroll.setDrawsBackground(false);
         scroll.setHasVerticalScroller(true);
         scroll.setAutohidesScrollers(true);
-        let list_height = (ROW * (end - state.offset) as f64).max(available);
+        let gallery = state.page == Some(List::Generated);
+        let columns = ((width / 178.).floor() as usize).max(2);
+        let content_height = if gallery {
+            (end - state.offset).div_ceil(columns) as f64 * 211.
+        } else {
+            ROW * (end - state.offset) as f64
+        };
+        let list_height = content_height.max(available);
         let list = NSView::initWithFrame(
             NSView::alloc(self.mtm()),
             NSRect::new(NSPoint::ZERO, NSSize::new(width, list_height)),
         );
-        background(
-            &list,
-            [0., 0., width, ROW * (end - state.offset) as f64],
-            14.,
-            &NSColor::labelColor().colorWithAlphaComponent(0.045),
-        );
-        for i in state.offset..end {
-            self.row(&list, &state, i, (i - state.offset) as f64 * ROW, width);
+        if !gallery {
+            background(
+                &list,
+                [0., 0., width, content_height],
+                14.,
+                &NSColor::labelColor().colorWithAlphaComponent(0.045),
+            );
         }
+        for i in state.offset..end {
+            let n = i - state.offset;
+            if gallery {
+                let cell_width = (width + 12.) / columns as f64;
+                self.card(
+                    &list,
+                    &state,
+                    i,
+                    (n % columns) as f64 * cell_width,
+                    (n / columns) as f64 * 211.,
+                    cell_width - 12.,
+                );
+            } else {
+                self.row(&list, &state, i, n as f64 * ROW, width);
+            }
+        }
+        self.start_thumbnails(&state);
         scroll.setDocumentView(Some(&list));
         add(&root, &scroll);
         window.setContentView(Some(&root));
@@ -557,6 +584,87 @@ impl Delegate {
         self.ivars().scroll.replace(Some(scroll));
         drop(state);
         self.update_footer();
+    }
+
+    fn thumbnail(&self, list: &NSView, state: &Model, i: usize, area: [f64; 4]) {
+        let button = self.button(list, area, "", sel!(fileAction:), i * 3);
+        button.setBordered(false);
+        button.setImagePosition(NSCellImagePosition::ImageOnly);
+        button.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+        button.setImage(
+            NSImage::imageWithSystemSymbolName_accessibilityDescription(ns_string!("photo"), None)
+                .as_deref(),
+        );
+        button.setToolTip(Some(&NSString::from_str(&format!(
+            "{} · {}",
+            state.tr("Ampliar", "Enlarge"),
+            state.files[i].name
+        ))));
+        self.ivars().thumbnails.borrow_mut().push((i, button));
+    }
+
+    fn card(&self, parent: &NSView, state: &Model, i: usize, x: f64, y: f64, width: f64) {
+        let file = &state.files[i];
+        background(
+            parent,
+            [x, y, width, 199.],
+            12.,
+            &NSColor::labelColor().colorWithAlphaComponent(0.055),
+        );
+        self.thumbnail(parent, state, i, [x + 6., y + 6., width - 12., 136.]);
+        let check = unsafe {
+            NSButton::checkboxWithTitle_target_action(
+                ns_string!(""),
+                Some(self),
+                Some(sel!(toggleRow:)),
+                self.mtm(),
+            )
+        };
+        check.setTag(i as isize);
+        check.setState(state.selected.contains(&i) as isize);
+        check.setFrame(frame(parent, [x + 9., y + 148., 23., 22.]));
+        check.setToolTip(Some(&NSString::from_str(&file.name)));
+        add(parent, &check);
+        let title = label(
+            parent,
+            [x + 34., y + 151., width - 65., 20.],
+            &file.name,
+            12.,
+            0.24,
+            &NSColor::labelColor(),
+        );
+        title.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
+        let reveal = self.button(
+            parent,
+            [x + width - 29., y + 146., 24., 25.],
+            "",
+            sel!(fileAction:),
+            i * 3 + 2,
+        );
+        reveal.setBordered(false);
+        reveal.setImage(
+            NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                ns_string!("folder"),
+                Some(ns_string!("Finder")),
+            )
+            .as_deref(),
+        );
+        reveal.setToolTip(Some(&NSString::from_str(&file.path)));
+        let mut detail = human(file.bytes);
+        if file.copy.is_some() {
+            detail.push_str(state.tr("   ·   Con copia", "   ·   Copy found"));
+        }
+        let info = label(
+            parent,
+            [x + 12., y + 174., width - 23., 18.],
+            &detail,
+            11.,
+            0.,
+            &NSColor::secondaryLabelColor(),
+        );
+        info.setToolTip(Some(&NSString::from_str(
+            file.copy.as_ref().unwrap_or(&file.info),
+        )));
     }
 
     fn row(&self, list: &NSView, state: &Model, i: usize, y: f64, width: f64) {
@@ -669,13 +777,17 @@ impl Delegate {
             }
         };
         check.setToolTip(Some(&NSString::from_str(name)));
-        background(
-            list,
-            [44., y + 16., 35., 35.],
-            9.,
-            &color.colorWithAlphaComponent(0.13),
-        );
-        icon(list, [51., y + 23., 21., 21.], sf, &color);
+        if state.page == Some(List::Outputs) && state.files[i].is_image() {
+            self.thumbnail(list, state, i, [37., y + 9., 49., 49.]);
+        } else {
+            background(
+                list,
+                [44., y + 16., 35., 35.],
+                9.,
+                &color.colorWithAlphaComponent(0.13),
+            );
+            icon(list, [51., y + 23., 21., 21.], sf, &color);
+        }
         label(
             list,
             [92., y + 13., right - 95., 21.],

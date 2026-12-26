@@ -188,7 +188,12 @@ fn antigravity(db: &Connection, report: &mut Report) -> Result<()> {
 }
 
 fn prune(path: &Path, root: &Path, gemini: bool, drop_copy: bool) -> Result<Report> {
-    if !path.is_file() || path.canonicalize()? != path || engine::file_is_active(path) {
+    // Windows canonical paths may carry a verbatim prefix absent in the user profile.
+    #[cfg(windows)]
+    let verified = path.canonicalize()? == path || review::relative_path(path).is_ok();
+    #[cfg(not(windows))]
+    let verified = path.canonicalize()? == path;
+    if !path.is_file() || !verified || engine::file_is_active(path) {
         return Err(format!(
             "Base ausente, abierta o ruta no verificable: {}",
             path.display()
@@ -254,12 +259,12 @@ pub fn run(root: &Path, gemini: bool, drop_copy: bool) -> Result<Vec<Report>> {
     let _lock = review::write_lock()?;
     let home = review::home()?;
     if !gemini {
-        return Ok(vec![prune(
-            &home.join(".local/share/opencode/opencode.db"),
-            root,
-            false,
-            drop_copy,
-        )?]);
+        let db = crate::harnesses::opencode::root_candidates(&home)
+            .into_iter()
+            .map(|dir| dir.join("opencode.db"))
+            .find(|path| path.is_file())
+            .ok_or("No se encontró opencode.db")?;
+        return Ok(vec![prune(&db, root, false, drop_copy)?]);
     }
     let mut reports = vec![];
     let mut failures = Vec::new();

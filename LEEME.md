@@ -1,6 +1,6 @@
 # conversation-reclaim
 
-[Edición Rust para macOS](native/README.md) · AppKit, terminal y compilación del DMG.
+[Edición Rust para macOS y Windows](native/README.md) · Interfaz nativa, terminal e instaladores.
 
 *[English version](README.md)*
 

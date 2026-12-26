@@ -1,6 +1,6 @@
 # conversation-reclaim
 
-[Rust edition for macOS](native/README.md) · AppKit desktop app, CLI and DMG build.
+[Rust edition for macOS and Windows](native/README.md) · Native app, CLI and installers.
 
 *[Versión en español](LEEME.md)*
 

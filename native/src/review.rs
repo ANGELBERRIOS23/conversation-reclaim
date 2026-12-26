@@ -45,7 +45,7 @@ fn stamp(path: &Path) -> io::Result<Stamp> {
 }
 
 // Reject symlinked ancestors below the home or system temp directory.
-fn relative_path(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn relative_path(path: &Path) -> io::Result<PathBuf> {
     let home = dirs::home_dir().ok_or_else(|| io::Error::other("HOME"))?;
     for (base, label) in [(home, "home"), (std::env::temp_dir(), "temp")] {
         if let Ok(relative) = path.strip_prefix(&base) {

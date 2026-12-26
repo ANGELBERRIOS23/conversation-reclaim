@@ -21,7 +21,7 @@ fn root_candidates_with(
     candidates
 }
 
-fn root_candidates(home: &Path) -> Vec<PathBuf> {
+pub(crate) fn root_candidates(home: &Path) -> Vec<PathBuf> {
     #[cfg(target_os = "windows")]
     {
         let local = dirs::data_local_dir();

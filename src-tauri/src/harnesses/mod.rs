@@ -8,7 +8,7 @@ pub(crate) mod images;
 mod kiro;
 mod media;
 mod old_versions;
-mod opencode;
+pub(crate) mod opencode;
 mod trae;
 mod windsurf;
 mod zcode;

@@ -1,7 +1,7 @@
 //! AppKit on the main thread, filesystem operations on workers.
 use crate::{
     human, outputs,
-    review::{self, Item, List, Preview},
+    review::{self, List},
 };
 use dispatch2::DispatchQueue;
 use objc2::{
@@ -20,88 +20,9 @@ use std::{
     sync::Arc,
 };
 
+mod images;
 mod view;
-const DAYS: [u64; 6] = [1, 7, 14, 30, 60, 90];
-const PAGES: [Option<List>; 4] = [
-    None,
-    Some(List::Outputs),
-    Some(List::Generated),
-    Some(List::Orphans),
-];
-const PAGE_SIZE: usize = 40;
-
-#[derive(Default)]
-struct Model {
-    preview: Option<Arc<Preview>>,
-    page: Option<List>,
-    files: Vec<Item>,
-    selected: BTreeSet<usize>,
-    offset: usize,
-    busy: bool,
-    backup: Option<PathBuf>,
-    days: u64,
-    en: bool,
-    extras: bool,
-    error: Option<String>,
-}
-
-impl Model {
-    fn tr<'a>(&self, es: &'a str, en: &'a str) -> &'a str {
-        if self.en {
-            en
-        } else {
-            es
-        }
-    }
-
-    fn rows(&self) -> usize {
-        if self.page.is_some() {
-            self.files.len()
-        } else {
-            self.preview.as_ref().map_or(0, |p| p.scan.categories.len())
-        }
-    }
-
-    fn size(&self, index: usize) -> u64 {
-        if self.page.is_some() {
-            self.files[index].bytes
-        } else {
-            self.preview.as_ref().unwrap().scan.categories[index].bytes
-        }
-    }
-
-    fn selected_size(&self) -> u64 {
-        self.selected.iter().map(|&i| self.size(i)).sum()
-    }
-
-    fn recommended(&self) -> BTreeSet<usize> {
-        match self.preview.as_deref() {
-            Some(p) => p
-                .scan
-                .categories
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| c.bytes > 0 && c.recommended)
-                .map(|(i, _)| i)
-                .collect(),
-            None => BTreeSet::new(),
-        }
-    }
-
-    fn category_name<'a>(&self, category: &'a crate::engine::Category) -> &'a str {
-        if self.en {
-            return &category.name;
-        }
-        match category.key.as_str() {
-            "media" => "Medios temporales",
-            "oldVersions" => "Versiones anteriores",
-            "images" => "Imágenes en conversaciones",
-            "codexWork" => "Borradores de Codex",
-            _ => &category.name,
-        }
-    }
-}
-
+use crate::desktop::*;
 #[derive(Default)]
 struct Controller {
     window: OnceCell<Retained<NSWindow>>,
@@ -109,11 +30,9 @@ struct Controller {
     writing: Cell<bool>,
     footer: RefCell<Option<Retained<NSView>>>,
     scroll: RefCell<Option<Retained<NSScrollView>>>,
-}
-
-enum Loaded {
-    Scan(Preview),
-    Files(Vec<Item>),
+    thumbnails: RefCell<Vec<(usize, Retained<NSButton>)>>,
+    generation: Arc<std::sync::atomic::AtomicUsize>,
+    viewer: RefCell<Option<Retained<NSWindow>>>,
 }
 
 thread_local! {
@@ -253,6 +172,11 @@ define_class!(
             let Some(row) = state.files.get(tag / 3) else { return };
             let path = row.path.clone();
             let page = state.page;
+            if tag % 3 == 0 && page != Some(List::Orphans) && row.is_image() {
+                drop(state);
+                self.show_image(tag / 3);
+                return;
+            }
             drop(state);
             std::thread::spawn(move || {
                 let result = match (page, tag % 3) {
@@ -266,6 +190,11 @@ define_class!(
                 };
                 if let Err(e) = result { on_main(move |app| app.alert("Finder", &e)); }
             });
+        }
+
+        #[unsafe(method(closeViewer:))]
+        fn close_viewer(&self, _: &NSButton) {
+            if let Some(window) = self.ivars().viewer.take() { window.close(); }
         }
 
         #[unsafe(method(showNotes:))]
@@ -377,6 +306,9 @@ impl Delegate {
         if state.busy {
             return;
         }
+        if let Some(window) = self.ivars().viewer.take() {
+            window.close();
+        }
         state.selected.clear();
         state.preview = None;
         state.files.clear();
@@ -389,33 +321,9 @@ impl Delegate {
         drop(state);
         self.render(false);
         std::thread::spawn(move || {
-            let result = match page {
-                None => {
-                    let basic = (!extras).then(review::quick_categories);
-                    Preview::load(days, basic.as_ref()).map(Loaded::Scan)
-                }
-                Some(list) => list.load(true, &[]).map(Loaded::Files),
-            };
+            let result = Loaded::read(page, days, extras);
             on_main(move |app| {
-                let mut state = app.ivars().model.borrow_mut();
-                state.busy = false;
-                match result {
-                    Ok(Loaded::Scan(mut preview)) => {
-                        preview
-                            .scan
-                            .categories
-                            .retain(|c| c.available || c.bytes > 0);
-                        preview
-                            .scan
-                            .categories
-                            .sort_by_key(|c| std::cmp::Reverse(c.bytes));
-                        state.preview = Some(Arc::new(preview));
-                        state.selected = state.recommended();
-                    }
-                    Ok(Loaded::Files(files)) => state.files = files,
-                    Err(e) => state.error = Some(e),
-                }
-                drop(state);
+                app.ivars().model.borrow_mut().finish(result);
                 app.render(false);
             });
         });

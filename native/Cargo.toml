@@ -1,8 +1,8 @@
 [package]
 name = "reclaim"
-version = "3.11.0-native.1"
+version = "3.11.0-native.2"
 edition = "2021"
-description = "Conversation Reclaim for macOS and the command line"
+description = "Conversation Reclaim for macOS, Windows and the command line"
 
 [profile.release]
 opt-level = "s"
@@ -10,6 +10,9 @@ lto = true
 codegen-units = 1
 strip = true
 panic = "abort"
+
+[profile.release.build-override]
+strip = "none"
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
@@ -27,7 +30,7 @@ lexopt = "0.3"
 objc2 = "0.6"
 objc2-foundation = "0.3"
 objc2-app-kit = { version = "0.3", default-features = false, features = [
-    "std", "objc2-core-foundation", "NSFontDescriptor", "NSRunningApplication", "NSApplication", "NSResponder", "NSWindow", "NSView", "NSControl",
+    "std", "objc2-core-graphics", "objc2-core-foundation", "NSFontDescriptor", "NSRunningApplication", "NSApplication", "NSResponder", "NSWindow", "NSView", "NSControl",
     "NSButton", "NSButtonCell", "NSCell", "NSFont", "NSTextField", "NSColor",
     "NSImage", "NSImageView", "NSMenu", "NSMenuItem", "NSScrollView", "NSBox",
     "NSProgressIndicator", "NSAlert", "NSPopUpButton", "NSOpenPanel", "NSSavePanel",
@@ -35,3 +38,17 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSBitmapImageRep", "NSImageRep", "NSWorkspace", "NSVisualEffectView"
 ] }
 dispatch2 = "0.3"
+
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-image-io = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_System_Com"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Com",
+    "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Controls",
+    "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_Console", "Win32_System_SystemServices"
+] }
