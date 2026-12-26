@@ -1,6 +1,6 @@
 # Conversation Reclaim
 
-[Español](LEEME.md) · [Release notes](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/tag/v3.11.0-native.2)
+[Español](LEEME.md) · [Release notes](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/tag/v3.11.0-native.3)
 
 Find out how much disk space your AI tools use. Review caches, compacted history and generated files before deciding what to remove. Scans run locally.
 
@@ -9,9 +9,17 @@ Find out how much disk space your AI tools use. Review caches, compacted history
 | Platform | Installer | Installation |
 | --- | --- | --- |
 | macOS 13+ on Apple Silicon | [Download DMG · 911 KB](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/download/v3.11.0-native.2/Conversation-Reclaim-Rust-3.11.0-native.2-Apple-Silicon.dmg) | Drag **Conversation Reclaim Rust** to Applications. |
-| Windows x64 | [Download Setup · 1.18 MB](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/download/v3.11.0-native.2/Conversation-Reclaim-Rust-Windows-x64-Setup.exe) | Run Setup and open the app from Start. |
+| Windows x64 | [Download Setup · 1.19 MB](https://github.com/ANGELBERRIOS23/conversation-reclaim/releases/download/v3.11.0-native.3/Conversation-Reclaim-Rust-3.11.0-native.3-Windows-x64-Setup.exe) | Run Setup and open the app from Start. |
 
-**3.11.0-native.2 is a preview.** The Mac build was tested on Apple Silicon and has an ad hoc signature. The unsigned Windows installer was cross-compiled and its contents verified. Interactive testing on Windows is pending. Install this edition manually.
+**Preview builds with manual installation.** Windows x64 now includes the redesigned interface in **3.11.0-native.3**. Close Conversation Reclaim before running the unsigned installer. The Mac build is 3.11.0-native.2, tested on Apple Silicon and signed ad hoc.
+
+## Windows in light and dark mode
+
+| Cleanup | Dark mode |
+| --- | --- |
+| ![Cleanup categories in Windows](docs/screenshots/windows-rust-light.png) | ![Reclaimable space in dark mode](docs/screenshots/windows-rust-dark.png) |
+
+Actual Windows screenshots with sample data. [View the image gallery](docs/screenshots/windows-rust-gallery.png)
 
 ## Why we moved to Rust
 
