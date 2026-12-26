@@ -40,57 +40,57 @@ pub(crate) fn is_older_than_cutoff(path: &Path) -> bool {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Category {
-    key: String,
-    name: String,
-    description_es: String,
-    description_en: String,
-    logo: String,
-    bytes: u64,
-    items: u64,
-    recommended: bool,
-    protected: bool,
-    available: bool,
-    details: Vec<String>,
+    pub(crate) key: String,
+    pub(crate) name: String,
+    pub(crate) description_es: String,
+    pub(crate) description_en: String,
+    pub(crate) logo: String,
+    pub(crate) bytes: u64,
+    pub(crate) items: u64,
+    pub(crate) recommended: bool,
+    pub(crate) protected: bool,
+    pub(crate) available: bool,
+    pub(crate) details: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanResult {
-    categories: Vec<Category>,
-    total_reclaimable: u64,
-    scanned_at: String,
-    warnings: Vec<String>,
+    pub(crate) categories: Vec<Category>,
+    pub(crate) total_reclaimable: u64,
+    pub(crate) scanned_at: String,
+    pub(crate) warnings: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplyRequest {
-    categories: Vec<String>,
+    pub(crate) categories: Vec<String>,
     #[serde(default)]
-    older_than_days: Option<u64>,
+    pub(crate) older_than_days: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplyResult {
-    freed_bytes: u64,
-    planned_bytes: u64,
-    skipped_bytes: u64,
-    manifest_path: String,
-    applied: usize,
-    skipped: usize,
-    warnings: Vec<String>,
+    pub(crate) freed_bytes: u64,
+    pub(crate) planned_bytes: u64,
+    pub(crate) skipped_bytes: u64,
+    pub(crate) manifest_path: String,
+    pub(crate) applied: usize,
+    pub(crate) skipped: usize,
+    pub(crate) warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Action {
-    category: String,
-    action: String,
-    path: PathBuf,
-    planned_bytes: u64,
-    marker_offset: Option<u64>,
-    reason: String,
+    pub(crate) category: String,
+    pub(crate) action: String,
+    pub(crate) path: PathBuf,
+    pub(crate) planned_bytes: u64,
+    pub(crate) marker_offset: Option<u64>,
+    pub(crate) reason: String,
 }
 
 impl Action {
@@ -193,6 +193,7 @@ fn marker_offset(path: &Path, predicate: fn(&Value) -> bool) -> Result<Option<u6
             offset += 1;
             continue;
         }
+        let line_len = raw.len() as u64 + 1;
         if raw.last() == Some(&b'\r') {
             raw.pop();
         }
@@ -201,7 +202,7 @@ fn marker_offset(path: &Path, predicate: fn(&Value) -> bool) -> Result<Option<u6
         if predicate(&record) {
             last = Some(offset);
         }
-        offset += raw.len() as u64 + 1;
+        offset += line_len;
     }
     Ok(last)
 }
@@ -557,8 +558,21 @@ fn build_plan_for(
 }
 
 pub fn scan_storage(older_than_days: Option<u64>) -> Result<ScanResult, String> {
+    scan_filtered(older_than_days, None).map(|(result, _)| result)
+}
+
+pub(crate) fn scan_filtered(
+    older_than_days: Option<u64>,
+    chosen: Option<&HashSet<String>>,
+) -> Result<(ScanResult, Vec<Action>), String> {
     set_min_age_days(older_than_days);
-    let (actions, mut warnings, _) = build_plan_for(None)?;
+    let (mut actions, mut warnings, _) = build_plan_for(chosen)?;
+    let opened = actions.iter().any(|a| a.action == "truncate").then(open_paths).flatten();
+    let count = actions.len();
+    actions.retain(|a| a.action != "truncate" || !is_active(&a.path, false, opened.as_ref()));
+    if actions.len() != count {
+        warnings.push(format!("{} active or unverifiable history file(s) excluded", count - actions.len()));
+    }
     let user_home = home()?;
     let mut categories = Vec::new();
 
@@ -566,22 +580,12 @@ pub fn scan_storage(older_than_days: Option<u64>) -> Result<ScanResult, String> 
         let metadata = harness.metadata();
         let mut bytes = 0u64;
         let mut items = 0u64;
-        let mut active_trim_files = 0u64;
-
+        if chosen.is_some_and(|keys| !keys.contains(metadata.key)) {
+            continue;
+        }
         for action in actions.iter().filter(|action| action.category == metadata.key) {
-            if action.action == "truncate" && file_is_active(&action.path) {
-                active_trim_files += 1;
-                continue;
-            }
             bytes += action.planned_bytes;
             items += 1;
-        }
-
-        if active_trim_files > 0 {
-            warnings.push(format!(
-                "{}: {} active or unverifiable history file(s) were excluded from the reclaimable estimate",
-                metadata.name, active_trim_files
-            ));
         }
 
         categories.push(Category {
@@ -600,12 +604,13 @@ pub fn scan_storage(older_than_days: Option<u64>) -> Result<ScanResult, String> 
     }
 
     let total_reclaimable = categories.iter().map(|category| category.bytes).sum();
-    Ok(ScanResult {
+    let result = ScanResult {
         categories,
         total_reclaimable,
         scanned_at: Local::now().to_rfc3339(),
         warnings,
-    })
+    };
+    Ok((result, actions))
 }
 
 fn path_is_under(path: &Path, allowed: &[PathBuf]) -> bool {
@@ -677,6 +682,16 @@ fn is_active(path: &Path, tree: bool, opened: Option<&HashSet<PathBuf>>) -> bool
 }
 
 pub fn apply_cleanup(request: ApplyRequest) -> Result<ApplyResult, String> {
+    apply_checked(request, false, |_| true, |_| Ok(()))
+}
+
+/// Run the caller's review/backup step against the exact plan that will execute.
+pub(crate) fn apply_checked(
+    request: ApplyRequest,
+    to_trash: bool,
+    unchanged: impl Fn(&Action) -> bool,
+    preflight: impl FnOnce(&mut Vec<Action>) -> Result<(), String>,
+) -> Result<ApplyResult, String> {
     set_min_age_days(request.older_than_days);
     let chosen: HashSet<_> = request.categories.into_iter().collect();
     if chosen.is_empty() {
@@ -691,7 +706,8 @@ pub fn apply_cleanup(request: ApplyRequest) -> Result<ApplyResult, String> {
         return Err(format!("Unknown cleanup category: {unknown}"));
     }
 
-    let (selected, mut warnings, allowed) = build_plan_for(Some(&chosen))?;
+    let (mut selected, mut warnings, allowed) = build_plan_for(Some(&chosen))?;
+    preflight(&mut selected)?;
     let planned_bytes = selected.iter().map(|action| action.planned_bytes).sum();
     let user_home = home()?;
     let manifest_dir = user_home.join(".conversation-reclaim");
@@ -719,11 +735,25 @@ pub fn apply_cleanup(request: ApplyRequest) -> Result<ApplyResult, String> {
     let mut skipped = 0usize;
     let opened = open_paths();
 
+    let trash_context = {
+        #[cfg(target_os = "macos")]
+        {
+            use trash::macos::{DeleteMethod, TrashContextExtMacos};
+            let mut context = trash::TrashContext::new();
+            context.set_delete_method(DeleteMethod::NsFileManager);
+            context
+        }
+        #[cfg(not(target_os = "macos"))]
+        trash::TrashContext::new()
+    };
+
     for action in selected {
         let before = file_size(&action.path);
         let tree = action.action == "delete_tree";
         let outcome = if !path_is_under(&action.path, &allowed) {
             Err("path outside allowed roots".to_string())
+        } else if !unchanged(&action) {
+            Err("file changed after review".to_string())
         } else if is_active(&action.path, tree, opened.as_ref()) {
             Err("file is active or its state could not be verified".to_string())
         } else if fs::symlink_metadata(&action.path)
@@ -735,6 +765,10 @@ pub fn apply_cleanup(request: ApplyRequest) -> Result<ApplyResult, String> {
             atomic_trim(&action.path, action.marker_offset.unwrap_or(0))
         } else if action.action == "strip_images" {
             crate::harnesses::rewrite_without_images(&action.path)
+        } else if to_trash {
+            trash_context.delete(&action.path)
+                .map(|_| action.planned_bytes)
+                .map_err(|e| e.to_string())
         } else if tree {
             fs::remove_dir_all(&action.path)
                 .map(|_| action.planned_bytes)

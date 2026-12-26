@@ -2,7 +2,7 @@ use super::{Harness, HarnessMetadata};
 use crate::engine::{collect_files, file_is_active, is_older_than_cutoff, Action};
 use serde_json::{json, Map, Value};
 use std::fs::{self, File, FileTimes};
-use std::io::Write;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 
 /// Texto que ocupa el lugar de una imagen que veía el modelo.
@@ -223,7 +223,7 @@ fn codex_thread_id(path: &Path) -> Option<String> {
 }
 
 /// Bases de historial de Codex (`~/.codex/thread_history_*.sqlite`).
-fn codex_history_dbs(session: &Path) -> Vec<PathBuf> {
+pub(crate) fn codex_history_dbs(session: &Path) -> Vec<PathBuf> {
     let Some(codex) = session.ancestors().find(|a| a.file_name().is_some_and(|n| n == ".codex")) else {
         return Vec::new();
     };
@@ -291,6 +291,7 @@ pub(crate) fn rewrite_without_images(path: &Path) -> Result<u64, String> {
     if removed == 0 {
         return Err("no images left to remove".into());
     }
+    drop(data);
     let thread = if tool == Tool::Codex { codex_thread_id(path) } else { None };
     let projections = match &thread {
         Some(thread) => codex_projections(path, thread)?,
@@ -299,22 +300,20 @@ pub(crate) fn rewrite_without_images(path: &Path) -> Result<u64, String> {
     if projections.iter().any(|(db, _, _)| file_is_active(db)) {
         return Err("Codex is open: close it to clean this chat".into());
     }
-    let bytes = if is_compressed(path) {
-        zstd::stream::encode_all(&new[..], 3).map_err(|e| e.to_string())?
+    let compressed = if is_compressed(path) {
+        let bytes = zstd::stream::encode_all(&new[..], 3).map_err(|e| e.to_string())?;
+        let check = zstd::stream::decode_all(&bytes[..]).map_err(|e| e.to_string())?;
+        if check != new {
+            return Err("the rewritten copy does not match".into());
+        }
+        Some(bytes)
     } else {
-        new.clone()
+        None
     };
-    let check = if is_compressed(path) {
-        zstd::stream::decode_all(&bytes[..]).map_err(|e| e.to_string())?
-    } else {
-        bytes.clone()
-    };
-    if check != new {
-        return Err("the rewritten copy does not match".into());
-    }
+    let bytes = compressed.as_deref().unwrap_or(&new);
     let parent = path.parent().ok_or("missing parent directory")?;
     let mut temp = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
-    temp.write_all(&bytes).map_err(|e| e.to_string())?;
+    temp.write_all(bytes).map_err(|e| e.to_string())?;
     temp.as_file().sync_all().map_err(|e| e.to_string())?;
     fs::set_permissions(temp.path(), before.permissions()).map_err(|e| e.to_string())?;
     if let Ok(modified) = before.modified() {
@@ -348,6 +347,35 @@ pub(crate) fn rewrite_without_images(path: &Path) -> Result<u64, String> {
         let _ = fs::remove_file(&original);
     }
     Ok(before.len().saturating_sub(bytes.len() as u64))
+}
+
+/// Estimate one record at a time. A scan should never hold two entire rollouts in RAM.
+fn estimate(path: &Path, tool: Tool) -> Result<u64, String> {
+    let file = File::open(path).map_err(|e| e.to_string())?;
+    let stream: Box<dyn Read> = if is_compressed(path) {
+        Box::new(zstd::stream::Decoder::new(file).map_err(|e| e.to_string())?)
+    } else {
+        Box::new(file)
+    };
+    let mut reader = BufReader::with_capacity(65536, stream);
+    let mut line = Vec::new();
+    let mut removed = 0;
+    loop {
+        line.clear();
+        if reader.read_until(b'\n', &mut line).map_err(|e| e.to_string())? == 0 {
+            break;
+        }
+        let needle: &[u8] = if tool == Tool::Claude { b"base64" } else { b"data:image" };
+        if !contains(&line, needle) {
+            continue;
+        }
+        let mut record = serde_json::from_slice(&line).map_err(|e| e.to_string())?;
+        removed += match tool {
+            Tool::Claude => strip_claude(&mut record),
+            Tool::Codex => strip_codex(&mut record),
+        } as u64;
+    }
+    Ok(removed.min(crate::engine::file_size(path)))
 }
 
 fn candidates(home: &Path) -> Vec<(Tool, PathBuf)> {
@@ -393,14 +421,11 @@ impl Harness for ConversationImages {
 
     fn plan(&self, home: &Path, actions: &mut Vec<Action>, warnings: &mut Vec<String>) {
         for (tool, path) in candidates(home) {
-            let Ok(data) = read_session(&path) else {
-                continue;
-            };
-            match strip_session(&data, tool) {
-                Ok((_, removed)) if removed > 0 => actions.push(Action::strip_images(
+            match estimate(&path, tool) {
+                Ok(removed) if removed > 0 => actions.push(Action::strip_images(
                     "images",
                     path,
-                    removed as u64,
+                    removed,
                     "images inside a conversation that has not changed recently",
                 )),
                 Ok(_) => {}
@@ -418,6 +443,20 @@ mod tests {
 
     fn big() -> String {
         "A".repeat(4000)
+    }
+
+    #[test]
+    fn streamed_scan_handles_compressed_records_and_bad_image_lines() {
+        let temp = tempfile::tempdir().unwrap();
+        let p = temp.path().join("rollout.jsonl.zst");
+        let data = format!("{{}}\n{{\"image_url\":\"data:image/png;base64,{}\",\"type\":\"input_image\"}}\n", big());
+        let compressed = zstd::stream::encode_all(data.as_bytes(), 3).unwrap();
+        fs::write(&p, &compressed).unwrap();
+        let expected = strip_session(data.as_bytes(), Tool::Codex).unwrap().1;
+        assert!(expected > 0);
+        assert_eq!(estimate(&p, Tool::Codex).unwrap(), expected.min(compressed.len()) as u64);
+        fs::write(&p, zstd::stream::encode_all(&b"bad data:image"[..],3).unwrap()).unwrap();
+        assert!(estimate(&p, Tool::Codex).is_err());
     }
 
     #[test]

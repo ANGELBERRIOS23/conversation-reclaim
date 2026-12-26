@@ -13,29 +13,29 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use walkdir::WalkDir;
 
-const MIN_BYTES: u64 = 1024 * 1024;
+pub(crate) const MIN_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OutputItem {
-    path: String,
-    name: String,
-    task: String,
-    bytes: u64,
-    modified: String,
-    copy_path: Option<String>,
-    newer_version: Option<String>,
+    pub(crate) path: String,
+    pub(crate) name: String,
+    pub(crate) task: String,
+    pub(crate) bytes: u64,
+    pub(crate) modified: String,
+    pub(crate) copy_path: Option<String>,
+    pub(crate) newer_version: Option<String>,
     /// La conversación de Codex que creó esta carpeta ya no existe.
-    orphan: bool,
+    pub(crate) orphan: bool,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrashResult {
-    moved: usize,
-    freed_bytes: u64,
-    manifest_path: String,
-    errors: Vec<String>,
+    pub(crate) moved: usize,
+    pub(crate) freed_bytes: u64,
+    pub(crate) manifest_path: String,
+    pub(crate) errors: Vec<String>,
 }
 
 fn home() -> Result<PathBuf, String> {
@@ -92,6 +92,12 @@ fn collect(workspace: &Path, min_bytes: u64) -> Vec<PathBuf> {
 }
 
 pub(crate) fn list_for(home: &Path, min_bytes: u64, find_copies: bool) -> Vec<OutputItem> {
+    list_with_roots(home, min_bytes, find_copies, &[])
+}
+
+pub(crate) fn list_with_roots(
+    home: &Path, min_bytes: u64, find_copies: bool, external: &[PathBuf],
+) -> Vec<OutputItem> {
     let workspace = workspace(home);
     let paths = collect(&workspace, min_bytes);
 
@@ -109,7 +115,9 @@ pub(crate) fn list_for(home: &Path, min_bytes: u64, find_copies: bool) -> Vec<Ou
     }
 
     let copies = if find_copies && !paths.is_empty() {
-        identical_copies(&paths, &user_search_roots(home), &|dir| dir.starts_with(&workspace))
+        let mut roots = user_search_roots(home);
+        roots.extend_from_slice(external);
+        identical_copies(&paths, &roots, &|dir| dir.starts_with(&workspace))
     } else {
         HashMap::new()
     };
@@ -217,12 +225,12 @@ pub fn trash_outputs(paths: Vec<String>) -> Result<TrashResult, String> {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GeneratedImage {
-    path: String,
-    name: String,
-    chat: String,
-    bytes: u64,
-    modified: String,
-    copy_path: Option<String>,
+    pub(crate) path: String,
+    pub(crate) name: String,
+    pub(crate) chat: String,
+    pub(crate) bytes: u64,
+    pub(crate) modified: String,
+    pub(crate) copy_path: Option<String>,
 }
 
 fn generated_dir(home: &Path) -> PathBuf {
@@ -394,12 +402,12 @@ fn folder_size(dir: &Path) -> (u64, u64) {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrphanFolder {
-    path: String,
-    name: String,
-    bytes: u64,
-    files: u64,
-    modified: String,
-    has_git: bool,
+    pub(crate) path: String,
+    pub(crate) name: String,
+    pub(crate) bytes: u64,
+    pub(crate) files: u64,
+    pub(crate) modified: String,
+    pub(crate) has_git: bool,
 }
 
 pub(crate) fn orphans_for(home: &Path, idle_days: u64) -> Vec<OrphanFolder> {

@@ -11,12 +11,21 @@ description: >-
 
 # conversation-reclaim
 
-Usar `conversation-reclaim/reclaim.py` desde el repositorio del usuario. Es un
-CLI Python sin dependencias externas.
+En macOS, si existe `/Applications/Conversation Reclaim Rust.app/Contents/MacOS/reclaim`,
+usar ese ejecutable para las operaciones compatibles. Consultar `--help`.
+El análisis inicial es `scan --json` y el profundo `scan --extras --json`.
+Los comandos `outputs`, `generated`, `orphans` y `skills` admiten `--json`.
+Para la Papelera usar rutas absolutas de la lista. Solo tras autorización,
+usar `apply --only CLAVES --yes` con las claves de la selección. En Rust,
+`apply-db` requiere respaldo y la aplicación cerrada.
+
+Los ejemplos de Python de esta guía sirven para la CLI original y las
+operaciones específicas de esa versión. Consultar `native/README.md` al
+usar la edición Rust.
 
 ## Flujo obligatorio
 
-1. Ejecutar `python3 reclaim.py scan` y mostrar al usuario lo recuperable.
+1. Ejecutar el análisis de solo lectura de la CLI elegida y mostrar lo recuperable.
 2. Explicar las categorías que se eliminarán. En particular:
    - `browser_recordings` son capturas ya consumidas por Antigravity; no se
      reutilizan. El CLI las elimina por defecto y avisa cantidad/tamaño.

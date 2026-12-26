@@ -1,5 +1,7 @@
 # conversation-reclaim
 
+[Rust edition for macOS](native/README.md) · AppKit desktop app, CLI and DMG build.
+
 *[Versión en español](LEEME.md)*
 
 > **Tested on macOS.** Linux should work. **Windows: NOT tested yet** — the

@@ -1,5 +1,7 @@
 # conversation-reclaim
 
+[Edición Rust para macOS](native/README.md) · AppKit, terminal y compilación del DMG.
+
 *[English version](README.md)*
 
 > **Probado en macOS.** Linux debería funcionar. **Windows: aún NO está

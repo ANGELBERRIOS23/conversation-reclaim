@@ -4,7 +4,7 @@ mod codex;
 mod codex_work;
 mod copilot;
 mod cursor;
-mod images;
+pub(crate) mod images;
 mod kiro;
 mod media;
 mod old_versions;
