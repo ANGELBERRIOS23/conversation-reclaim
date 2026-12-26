@@ -1,4 +1,4 @@
-name: desktop builds and releases
+name: Legacy React/Tauri builds and releases
 
 on:
   workflow_dispatch:
@@ -15,6 +15,7 @@ on:
   push:
     tags:
       - "v*"
+      - "!v*-native.*"
 
 permissions:
   contents: read

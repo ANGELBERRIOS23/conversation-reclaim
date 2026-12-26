@@ -54,11 +54,12 @@ Declare the module and add `Box::new(my_tool::MyTool)` in
 `allowed_roots` is mandatory: the executor rejects every planned path outside
 those roots. Keep roots as narrow as possible.
 
-## 3. Add an optional logo
+## 3. Check the native interfaces
 
-Add a component to the `logos` map in `src/BrandLogos.tsx`. If no logo exists,
-the UI automatically uses the neutral harness symbol. Cards and translations
-come from `HarnessMetadata`; no edit to `App.tsx` is necessary.
+The macOS and Windows interfaces use the metadata registered above. The
+macOS symbol mapping in `native/src/mac/view.rs` has a default icon.
+The CLI uses the same registry. The React/Tauri UI and Python CLI are
+deprecated.
 
 ## 4. Test the format
 
@@ -70,14 +71,9 @@ Add fixtures that prove:
 - active files and symbolic links are preserved;
 - every action stays within `allowed_roots`.
 
-Then run:
+Run the native tests and build the desktop entry point on each target.
 
 ```bash
-npm run build
-cargo test --manifest-path src-tauri/Cargo.toml
-python3 -m unittest discover -v
+cargo test --locked --manifest-path native/Cargo.toml
+cargo build --locked --manifest-path native/Cargo.toml
 ```
-
-The Python CLI is intentionally independent. If the same integration needs
-advanced CLI/database cleanup, add `scan_<tool>` and `apply_<tool>` adapters to
-`reclaim.py` with the same marker and safety tests.

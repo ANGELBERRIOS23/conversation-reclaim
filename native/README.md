@@ -2,6 +2,12 @@
 
 Esta edición usa un único ejecutable de Rust. La interfaz utiliza AppKit en macOS y Win32 en Windows. La aplicación y el CLI comparten el motor de limpieza. El código de las 14 categorías se compila desde `src-tauri/src`. En macOS se utiliza SQLite del sistema y en Windows se incluye en el ejecutable. Puedes usar la app sin instalar Python, Node.js ni Rust.
 
+### Migración a Rust
+
+La interfaz de React/Tauri y el CLI de Python están obsoletos. Se conservan por compatibilidad con instalaciones y scripts existentes. La app y el CLI actuales comparten un motor de Rust. Las funciones de análisis profundo se ejecutan al pedirlas para reducir el trabajo del análisis inicial.
+
+Para migrar un script, consulta `reclaim --help`. La sintaxis de confirmación, la selección de categorías y el formato de los respaldos cambiaron. El ejecutable de Rust abre la interfaz gráfica cuando se inicia sin argumentos. Usa `scan` para analizar desde la terminal.
+
 ### Instalación
 
 En **macOS**, abre el DMG y arrastra **Conversation Reclaim Rust** a **Aplicaciones**. La edición nativa tiene su propio identificador y puede convivir con Conversation Reclaim 3.10.0. El paquete local tiene firma ad hoc y se actualiza instalando una nueva compilación. La versión mínima configurada es macOS 13.
@@ -41,7 +47,7 @@ reclaim="/Applications/Conversation Reclaim Rust.app/Contents/MacOS/reclaim"
 - Las listas aceptan `--reveal N` y `--open N`. Para enviar a la Papelera usa `--to-trash` con las rutas absolutas exactas de la lista y `--yes`.
 - `apply-db` funciona desde Terminal con la aplicación correspondiente cerrada. Requiere `--backup-dir` y `--yes`. OpenCode es el valor predeterminado. `--drop-v1-copy` verifica el contenido de las sesiones migradas. `--only antigravity` selecciona las bases de Antigravity.
 - `restore --backup-dir CARPETA_DEL_RESPALDO` muestra las rutas del respaldo y de los originales para restaurarlos manualmente. Para una sesión de Codex con imágenes, revisa también la posición de lectura guardada en SQLite.
-- La CLI de Python del proyecto original sigue disponible para los flujos anteriores, incluidos el cierre asistido de OpenCode y la herramienta independiente de reparación de encabezados de Codex.
+- El cierre asistido de OpenCode pertenece al CLI obsoleto. La herramienta de reparación de encabezados de Codex sigue siendo un script independiente de Python.
 
 ### Compilación local
 

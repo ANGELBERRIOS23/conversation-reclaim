@@ -8,6 +8,28 @@ permissions:
   contents: read
 
 jobs:
+  native-rust:
+    name: Rust app and CLI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked --manifest-path native/Cargo.toml
+      - run: cargo build --locked --manifest-path native/Cargo.toml
+      - name: Check the macOS CLI
+        if: runner.os == 'macOS'
+        run: native/target/debug/reclaim --version
+      - name: Check the Windows CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cli = Start-Process -FilePath native/target/debug/reclaim.exe -ArgumentList '--version' -Wait -PassThru -RedirectStandardOutput version.txt
+          if ($cli.ExitCode -ne 0 -or (Get-Content version.txt) -notmatch '^reclaim ') { throw "CLI version check failed" }
+
   unittest:
     # ubuntu-latest ya es 26.04 y setup-python no trae 3.8 para ella; 24.04 sí.
     runs-on: ubuntu-24.04

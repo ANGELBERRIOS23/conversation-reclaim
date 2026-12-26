@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """conversation-reclaim — libera espacio de tus conversaciones de IA sin romperlas.
 
+DEPRECATED / OBSOLETO. Para nuevas instalaciones usa el CLI en Rust.
+Guía de migración: native/README.md
+
 Analiza, respalda y reduce el almacenamiento de:
   - Claude Code   (~/.claude/projects)   recorta todo lo anterior a la última
                                           compactación (el resumen y lo reciente
