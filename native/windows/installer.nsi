@@ -35,7 +35,7 @@ Section "Conversation Reclaim"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\reclaim.exe"
   WriteRegStr HKCU "${REMOVE_KEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${REMOVE_KEY}" "DisplayIcon" "$INSTDIR\reclaim.exe"
-  WriteRegStr HKCU "${REMOVE_KEY}" "DisplayVersion" "3.11.0-native.2"
+  WriteRegStr HKCU "${REMOVE_KEY}" "DisplayVersion" "3.11.0-native.3"
   WriteRegStr HKCU "${REMOVE_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${REMOVE_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegDWORD HKCU "${REMOVE_KEY}" "NoModify" 1

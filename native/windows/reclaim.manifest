@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity name="ConversationReclaim.Rust" version="3.11.0.2" processorArchitecture="amd64" type="win32"/>
+  <assemblyIdentity name="ConversationReclaim.Rust" version="3.11.0.3" processorArchitecture="amd64" type="win32"/>
   <description>Conversation Reclaim Rust</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security><requestedPrivileges>
